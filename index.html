@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>可拖拽表单设计器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: #f5f7fa;
+        }
+
+        .toolbar {
+            height: 60px;
+            background: #fff;
+            border-bottom: 1px solid #e4e7ed;
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .toolbar button {
+            padding: 8px 16px;
+            border: 1px solid #dcdfe6;
+            background: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .toolbar button:hover {
+            color: #409eff;
+            border-color: #c6e2ff;
+            background: #ecf5ff;
+        }
+
+        .toolbar button.primary {
+            background: #409eff;
+            color: #fff;
+            border-color: #409eff;
+        }
+
+        .toolbar button.primary:hover {
+            background: #66b1ff;
+            border-color: #66b1ff;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .panel {
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .left-panel {
+            width: 240px;
+            background: #fff;
+            border-right: 1px solid #e4e7ed;
+            padding: 16px;
+        }
+
+        .center-panel {
+            flex: 1;
+            padding: 20px;
+            overflow: auto;
+        }
+
+        .right-panel {
+            width: 300px;
+            background: #fff;
+            border-left: 1px solid #e4e7ed;
+            padding: 16px;
+        }
+
+        .panel-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #303133;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #ebeef5;
+        }
+
+        .component-item {
+            padding: 12px 16px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            cursor: grab;
+            background: #f5f7fa;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .component-item:hover {
+            border-color: #409eff;
+            background: #ecf5ff;
+            color: #409eff;
+        }
+
+        .component-item:active {
+            cursor: grabbing;
+        }
+
+        .component-icon {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+
+        .canvas {
+            background: #fff;
+            border-radius: 8px;
+            min-height: 100%;
+            padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .canvas.drag-over {
+            border: 2px dashed #409eff;
+            background: #ecf5ff;
+        }
+
+        .form-item {
+            padding: 16px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            background: #fff;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .form-item:hover {
+            border-color: #409eff;
+        }
+
+        .form-item.selected {
+            border-color: #409eff;
+            box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+        }
+
+        .form-item.dragging {
+            opacity: 0.5;
+        }
+
+        .form-item.drag-over-top {
+            border-top: 3px solid #409eff;
+        }
+
+        .form-item.drag-over-bottom {
+            border-bottom: 3px solid #409eff;
+        }
+
+        .item-delete {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: #f56c6c;
+            color: #fff;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 14px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .form-item:hover .item-delete {
+            display: flex;
+        }
+
+        .item-label {
+            font-size: 14px;
+            color: #606266;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .item-label.required::before {
+            content: '*';
+            color: #f56c6c;
+            margin-right: 4px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            border-color: #409eff;
+        }
+
+        textarea.form-input {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .radio-group, .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .radio-item, .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+        }
+
+        .divider {
+            border: none;
+            border-top: 1px solid #dcdfe6;
+            margin: 8px 0;
+        }
+
+        .title-text {
+            font-size: 18px;
+            font-weight: 600;
+            color: #303133;
+        }
+
+        .property-group {
+            margin-bottom: 16px;
+        }
+
+        .property-label {
+            font-size: 14px;
+            color: #606266;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .property-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        .property-input:focus {
+            border-color: #409eff;
+        }
+
+        .options-editor {
+            border: 1px solid #e4e7ed;
+            border-radius: 4px;
+            padding: 12px;
+        }
+
+        .option-item {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .option-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .option-item input {
+            flex: 1;
+            padding: 6px 10px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        .option-item button {
+            width: 28px;
+            height: 28px;
+            border: none;
+            background: #f56c6c;
+            color: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .add-option-btn {
+            width: 100%;
+            padding: 6px;
+            border: 1px dashed #dcdfe6;
+            background: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            color: #606266;
+            margin-top: 8px;
+        }
+
+        .add-option-btn:hover {
+            border-color: #409eff;
+            color: #409eff;
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .checkbox-wrapper input {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+
+        .preview-mode .form-item {
+            cursor: default;
+        }
+
+        .preview-mode .item-delete {
+            display: none !important;
+        }
+
+        .preview-mode .form-item:hover {
+            border-color: #dcdfe6;
+        }
+
+        .preview-mode .form-item.selected {
+            border-color: #dcdfe6;
+            box-shadow: none;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal.hidden {
+            display: none;
+        }
+
+        .modal-content {
+            background: #fff;
+            border-radius: 8px;
+            width: 600px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e4e7ed;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            border: none;
+            background: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: #909399;
+        }
+
+        .modal-body {
+            padding: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .modal-footer {
+            padding: 16px 20px;
+            border-top: 1px solid #e4e7ed;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .json-textarea {
+            width: 100%;
+            height: 300px;
+            padding: 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 13px;
+            resize: none;
+            outline: none;
+        }
+
+        .json-textarea:focus {
+            border-color: #409eff;
+        }
+
+        .empty-tip {
+            text-align: center;
+            padding: 60px 20px;
+            color: #909399;
+            font-size: 14px;
+        }
+
+        .no-selection-tip {
+            text-align: center;
+            padding: 40px 20px;
+            color: #909399;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <button id="undoBtn" onclick="undo()">↶ 撤销 (Ctrl+Z)</button>
+        <button id="redoBtn" onclick="redo()">↷ 重做 (Ctrl+Y)</button>
+        <button id="previewBtn" onclick="togglePreview()" class="primary">👁 预览模式</button>
+        <button onclick="exportJSON()">📤 导出JSON</button>
+        <button onclick="showImportModal()">📥 导入JSON</button>
+    </div>
+
+    <div class="main-container">
+        <div class="panel left-panel">
+            <div class="panel-title">组件库</div>
+            <div class="component-item" draggable="true" data-type="text">
+                <div class="component-icon">📝</div>
+                <span>文本输入框</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="textarea">
+                <div class="component-icon">📄</div>
+                <span>多行文本框</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="select">
+                <div class="component-icon">📋</div>
+                <span>下拉选择</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="radio">
+                <div class="component-icon">⭕</div>
+                <span>单选组</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="checkbox">
+                <div class="component-icon">☑️</div>
+                <span>多选组</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="date">
+                <div class="component-icon">📅</div>
+                <span>日期选择器</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="file">
+                <div class="component-icon">📎</div>
+                <span>文件上传</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="divider">
+                <div class="component-icon">➖</div>
+                <span>分割线</span>
+            </div>
+            <div class="component-item" draggable="true" data-type="title">
+                <div class="component-icon">🏷️</div>
+                <span>标题文字</span>
+            </div>
+        </div>
+
+        <div class="panel center-panel">
+            <div class="canvas" id="canvas">
+                <div class="empty-tip">从左侧拖拽组件到这里</div>
+            </div>
+        </div>
+
+        <div class="panel right-panel">
+            <div class="panel-title">属性配置</div>
+            <div id="propertyPanel">
+                <div class="no-selection-tip">点击画布中的组件进行配置</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal hidden" id="importModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">导入JSON</span>
+                <button class="modal-close" onclick="hideImportModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <textarea class="json-textarea" id="importTextarea" placeholder="粘贴JSON配置..."></textarea>
+                <div id="importError" style="color: #f56c6c; margin-top: 10px; font-size: 14px; display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="hideImportModal()">取消</button>
+                <button class="primary" onclick="importJSON()">导入</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal hidden" id="exportModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span class="modal-title">导出JSON</span>
+                <button class="modal-close" onclick="hideExportModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <textarea class="json-textarea" id="exportTextarea" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button onclick="copyJSON()">复制到剪贴板</button>
+                <button class="primary" onclick="downloadJSON()">下载文件</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let formItems = [];
+        let selectedItemId = null;
+        let isPreviewMode = false;
+        let history = [];
+        let historyIndex = -1;
+        const MAX_HISTORY = 20;
+        let itemIdCounter = 0;
+
+        const defaultConfigs = {
+            text: { label: '文本输入', placeholder: '请输入', required: false },
+            textarea: { label: '多行文本', placeholder: '请输入', required: false },
+            select: { label: '下拉选择', placeholder: '请选择', required: false, options: ['选项1', '选项2', '选项3'] },
+            radio: { label: '单选组', required: false, options: ['选项1', '选项2', '选项3'] },
+            checkbox: { label: '多选组', required: false, options: ['选项1', '选项2', '选项3'] },
+            date: { label: '日期选择', required: false },
+            file: { label: '文件上传', required: false, accept: '*' },
+            divider: {},
+            title: { text: '标题文字' }
+        };
+
+        function init() {
+            setupDragAndDrop();
+            setupKeyboardShortcuts();
+            saveToHistory();
+        }
+
+        function setupDragAndDrop() {
+            const components = document.querySelectorAll('.component-item');
+            const canvas = document.getElementById('canvas');
+
+            components.forEach(comp => {
+                comp.addEventListener('dragstart', handleComponentDragStart);
+            });
+
+            canvas.addEventListener('dragover', handleCanvasDragOver);
+            canvas.addEventListener('drop', handleCanvasDrop);
+            canvas.addEventListener('dragleave', handleCanvasDragLeave);
+        }
+
+        function handleComponentDragStart(e) {
+            if (isPreviewMode) return;
+            e.dataTransfer.setData('componentType', e.target.closest('.component-item').dataset.type);
+        }
+
+        function handleCanvasDragOver(e) {
+            if (isPreviewMode) return;
+            e.preventDefault();
+            document.getElementById('canvas').classList.add('drag-over');
+        }
+
+        function handleCanvasDragLeave(e) {
+            document.getElementById('canvas').classList.remove('drag-over');
+        }
+
+        function handleCanvasDrop(e) {
+            if (isPreviewMode) return;
+            e.preventDefault();
+            document.getElementById('canvas').classList.remove('drag-over');
+
+            const type = e.dataTransfer.getData('componentType');
+            if (type) {
+                addComponent(type);
+            }
+        }
+
+        function addComponent(type, afterId = null) {
+            const id = 'item_' + (++itemIdCounter);
+            const config = JSON.parse(JSON.stringify(defaultConfigs[type]));
+            const item = { id, type, config };
+            
+            if (afterId) {
+                const index = formItems.findIndex(i => i.id === afterId);
+                formItems.splice(index + 1, 0, item);
+            } else {
+                formItems.push(item);
+            }
+            
+            renderCanvas();
+            selectItem(id);
+            saveToHistory();
+        }
+
+        function renderCanvas() {
+            const canvas = document.getElementById('canvas');
+            
+            if (formItems.length === 0) {
+                canvas.innerHTML = '<div class="empty-tip">从左侧拖拽组件到这里</div>';
+                return;
+            }
+
+            canvas.innerHTML = formItems.map(item => renderFormItem(item)).join('');
+            
+            formItems.forEach(item => {
+                const el = document.getElementById(item.id);
+                if (el) {
+                    el.addEventListener('click', () => selectItem(item.id));
+                    el.querySelector('.item-delete').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        deleteItem(item.id);
+                    });
+                    
+                    if (!isPreviewMode) {
+                        setupItemDrag(el);
+                    }
+                }
+            });
+        }
+
+        function renderFormItem(item) {
+            const { id, type, config } = item;
+            const selectedClass = selectedItemId === id ? 'selected' : '';
+            const requiredClass = config.required ? 'required' : '';
+            
+            let content = '';
+            
+            switch (type) {
+                case 'text':
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '文本输入'}</label>
+                        <input type="text" class="form-input" placeholder="${config.placeholder || ''}" onclick="event.stopPropagation()">
+                    `;
+                    break;
+                case 'textarea':
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '多行文本'}</label>
+                        <textarea class="form-input" placeholder="${config.placeholder || ''}" onclick="event.stopPropagation()"></textarea>
+                    `;
+                    break;
+                case 'select':
+                    const options = (config.options || []).map(opt => `<option value="${opt}">${opt}</option>`).join('');
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '下拉选择'}</label>
+                        <select class="form-input" onclick="event.stopPropagation()">
+                            <option value="">${config.placeholder || '请选择'}</option>
+                            ${options}
+                        </select>
+                    `;
+                    break;
+                case 'radio':
+                    const radios = (config.options || []).map(opt => `
+                        <label class="radio-item">
+                            <input type="radio" name="${id}" value="${opt}" onclick="event.stopPropagation()">
+                            <span>${opt}</span>
+                        </label>
+                    `).join('');
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '单选组'}</label>
+                        <div class="radio-group">${radios}</div>
+                    `;
+                    break;
+                case 'checkbox':
+                    const checkboxes = (config.options || []).map(opt => `
+                        <label class="checkbox-item">
+                            <input type="checkbox" value="${opt}" onclick="event.stopPropagation()">
+                            <span>${opt}</span>
+                        </label>
+                    `).join('');
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '多选组'}</label>
+                        <div class="checkbox-group">${checkboxes}</div>
+                    `;
+                    break;
+                case 'date':
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '日期选择'}</label>
+                        <input type="date" class="form-input" onclick="event.stopPropagation()">
+                    `;
+                    break;
+                case 'file':
+                    content = `
+                        <label class="item-label ${requiredClass}">${config.label || '文件上传'}</label>
+                        <input type="file" class="form-input" accept="${config.accept || '*'}" onclick="event.stopPropagation()">
+                    `;
+                    break;
+                case 'divider':
+                    content = '<hr class="divider">';
+                    break;
+                case 'title':
+                    content = `<div class="title-text">${config.text || '标题文字'}</div>`;
+                    break;
+            }
+
+            return `
+                <div class="form-item ${selectedClass}" id="${id}" draggable="${!isPreviewMode}">
+                    <button class="item-delete">×</button>
+                    ${content}
+                </div>
+            `;
+        }
+
+        function setupItemDrag(el) {
+            el.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('itemId', el.id);
+                el.classList.add('dragging');
+            });
+
+            el.addEventListener('dragend', () => {
+                el.classList.remove('dragging');
+                document.querySelectorAll('.form-item').forEach(item => {
+                    item.classList.remove('drag-over-top', 'drag-over-bottom');
+                });
+            });
+
+            el.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                const dragging = document.querySelector('.dragging');
+                if (dragging && dragging !== el) {
+                    const rect = el.getBoundingClientRect();
+                    const midY = rect.top + rect.height / 2;
+                    el.classList.remove('drag-over-top', 'drag-over-bottom');
+                    if (e.clientY < midY) {
+                        el.classList.add('drag-over-top');
+                    } else {
+                        el.classList.add('drag-over-bottom');
+                    }
+                }
+            });
+
+            el.addEventListener('drop', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                
+                const draggingId = e.dataTransfer.getData('itemId');
+                if (draggingId && draggingId !== el.id) {
+                    const rect = el.getBoundingClientRect();
+                    const midY = rect.top + rect.height / 2;
+                    const insertBefore = e.clientY < midY;
+                    
+                    moveItem(draggingId, el.id, insertBefore);
+                }
+                
+                document.querySelectorAll('.form-item').forEach(item => {
+                    item.classList.remove('drag-over-top', 'drag-over-bottom');
+                });
+            });
+
+            el.addEventListener('dragleave', () => {
+                el.classList.remove('drag-over-top', 'drag-over-bottom');
+            });
+        }
+
+        function moveItem(draggingId, targetId, insertBefore) {
+            const draggingIndex = formItems.findIndex(i => i.id === draggingId);
+            const targetIndex = formItems.findIndex(i => i.id === targetId);
+            
+            const [item] = formItems.splice(draggingIndex, 1);
+            
+            let newIndex = targetIndex;
+            if (draggingIndex < targetIndex) {
+                newIndex--;
+            }
+            if (!insertBefore) {
+                newIndex++;
+            }
+            
+            formItems.splice(newIndex, 0, item);
+            
+            const canvas = document.getElementById('canvas');
+            const draggingEl = document.getElementById(draggingId);
+            const targetEl = document.getElementById(targetId);
+            
+            if (draggingEl && targetEl) {
+                if (insertBefore) {
+                    canvas.insertBefore(draggingEl, targetEl);
+                } else {
+                    if (targetEl.nextSibling) {
+                        canvas.insertBefore(draggingEl, targetEl.nextSibling);
+                    } else {
+                        canvas.appendChild(draggingEl);
+                    }
+                }
+            }
+            
+            selectItem(draggingId);
+            saveToHistory();
+        }
+
+        function selectItem(id) {
+            if (isPreviewMode) return;
+            selectedItemId = id;
+            renderCanvas();
+            renderPropertyPanel();
+        }
+
+        function deleteItem(id) {
+            formItems = formItems.filter(i => i.id !== id);
+            if (selectedItemId === id) {
+                selectedItemId = null;
+                renderPropertyPanel();
+            }
+            renderCanvas();
+            saveToHistory();
+        }
+
+        function renderPropertyPanel() {
+            const panel = document.getElementById('propertyPanel');
+            
+            if (!selectedItemId) {
+                panel.innerHTML = '<div class="no-selection-tip">点击画布中的组件进行配置</div>';
+                return;
+            }
+
+            const item = formItems.find(i => i.id === selectedItemId);
+            if (!item) return;
+
+            const { type, config } = item;
+            
+            let html = '';
+
+            if (type !== 'divider') {
+                if (type === 'title') {
+                    html += `
+                        <div class="property-group">
+                            <label class="property-label">标题文字</label>
+                            <input type="text" class="property-input" value="${config.text || ''}" onchange="updateConfig('text', this.value)">
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="property-group">
+                            <label class="property-label">标签名称</label>
+                            <input type="text" class="property-input" value="${config.label || ''}" onchange="updateConfig('label', this.value)">
+                        </div>
+                    `;
+                    
+                    if (type === 'text' || type === 'textarea' || type === 'select') {
+                        html += `
+                            <div class="property-group">
+                                <label class="property-label">占位文字</label>
+                                <input type="text" class="property-input" value="${config.placeholder || ''}" onchange="updateConfig('placeholder', this.value)">
+                            </div>
+                        `;
+                    }
+
+                    if (type !== 'title') {
+                        html += `
+                            <div class="property-group">
+                                <label class="checkbox-wrapper">
+                                    <input type="checkbox" ${config.required ? 'checked' : ''} onchange="updateConfig('required', this.checked)">
+                                    <span>是否必填</span>
+                                </label>
+                            </div>
+                        `;
+                    }
+
+                    if (['select', 'radio', 'checkbox'].includes(type)) {
+                        html += `
+                            <div class="property-group">
+                                <label class="property-label">选项列表</label>
+                                <div class="options-editor" id="optionsEditor">
+                                    ${(config.options || []).map((opt, index) => `
+                                        <div class="option-item">
+                                            <input type="text" value="${opt}" oninput="updateOption(${index}, this.value)">
+                                            <button onclick="deleteOption(${index})">×</button>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                                <button class="add-option-btn" onclick="addOption()">+ 添加选项</button>
+                            </div>
+                        `;
+                    }
+
+                    if (type === 'file') {
+                        html += `
+                            <div class="property-group">
+                                <label class="property-label">接受文件类型</label>
+                                <input type="text" class="property-input" value="${config.accept || '*'}" onchange="updateConfig('accept', this.value)">
+                            </div>
+                        `;
+                    }
+                }
+            } else {
+                    html = '<div class="no-selection-tip">分割线组件无需配置</div>';
+            }
+
+            panel.innerHTML = html;
+        }
+
+        function updateConfig(key, value) {
+            const item = formItems.find(i => i.id === selectedItemId);
+            if (item) {
+                item.config[key] = value;
+                renderCanvas();
+                saveToHistory();
+            }
+        }
+
+        function updateOption(index, value) {
+            const item = formItems.find(i => i.id === selectedItemId);
+            if (item && item.config.options) {
+                item.config.options[index] = value;
+                renderCanvas();
+                saveToHistory();
+            }
+        }
+
+        function deleteOption(index) {
+            const item = formItems.find(i => i.id === selectedItemId);
+            if (item && item.config.options) {
+                item.config.options.splice(index, 1);
+                renderCanvas();
+                renderPropertyPanel();
+                saveToHistory();
+            }
+        }
+
+        function addOption() {
+            const item = formItems.find(i => i.id === selectedItemId);
+            if (item) {
+                if (!item.config.options) {
+                    item.config.options = [];
+                }
+                item.config.options.push(`选项${item.config.options.length + 1}`);
+                renderCanvas();
+                renderPropertyPanel();
+                saveToHistory();
+            }
+        }
+
+        function togglePreview() {
+            isPreviewMode = !isPreviewMode;
+            const btn = document.getElementById('previewBtn');
+            const canvas = document.getElementById('canvas');
+            
+            if (isPreviewMode) {
+                btn.textContent = '✏️ 编辑模式';
+                canvas.classList.add('preview-mode');
+                selectedItemId = null;
+                renderPropertyPanel();
+            } else {
+                btn.textContent = '👁 预览模式';
+                canvas.classList.remove('preview-mode');
+            }
+            renderCanvas();
+        }
+
+        function exportJSON() {
+            const data = formItems.map(item => ({
+                type: item.type,
+                config: item.config
+            }));
+            document.getElementById('exportTextarea').value = JSON.stringify(data, null, 2);
+            document.getElementById('exportModal').classList.remove('hidden');
+        }
+
+        function hideExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+        }
+
+        function copyJSON() {
+            const textarea = document.getElementById('exportTextarea');
+            textarea.select();
+            document.execCommand('copy');
+            alert('已复制到剪贴板');
+        }
+
+        function downloadJSON() {
+            const data = document.getElementById('exportTextarea').value;
+            const blob = new Blob([data], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'form-config.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function showImportModal() {
+            document.getElementById('importTextarea').value = '';
+            document.getElementById('importModal').classList.remove('hidden');
+        }
+
+        function hideImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+        }
+
+        function importJSON() {
+            const errorEl = document.getElementById('importError');
+            errorEl.style.display = 'none';
+            
+            try {
+                const jsonStr = document.getElementById('importTextarea').value;
+                const data = JSON.parse(jsonStr);
+                
+                if (!Array.isArray(data)) {
+                    throw new Error('JSON 必须是数组格式');
+                }
+                
+                for (let i = 0; i < data.length; i++) {
+                    const item = data[i];
+                    if (!item.type || typeof item.type !== 'string') {
+                        throw new Error(`第 ${i + 1} 个组件缺少有效的 type 字段`);
+                    }
+                    if (!item.config || typeof item.config !== 'object') {
+                        throw new Error(`第 ${i + 1} 个组件缺少有效的 config 字段`);
+                    }
+                }
+                
+                formItems = data.map(item => ({
+                    id: 'item_' + (++itemIdCounter),
+                    type: item.type,
+                    config: item.config
+                }));
+                
+                selectedItemId = null;
+                renderCanvas();
+                renderPropertyPanel();
+                hideImportModal();
+                saveToHistory();
+            } catch (e) {
+                errorEl.textContent = e.message;
+                errorEl.style.display = 'block';
+            }
+        }
+
+        function saveToHistory() {
+            const snapshot = JSON.stringify(formItems.map(item => ({
+                type: item.type,
+                config: item.config
+            })));
+            
+            if (historyIndex < history.length - 1) {
+                history = history.slice(0, historyIndex + 1);
+            }
+            
+            history.push(snapshot);
+            
+            if (history.length > MAX_HISTORY) {
+                history.shift();
+            } else {
+                historyIndex++;
+            }
+            
+            updateUndoRedoButtons();
+        }
+
+        function undo() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                restoreFromHistory();
+            }
+        }
+
+        function redo() {
+            if (historyIndex < history.length - 1) {
+                historyIndex++;
+                restoreFromHistory();
+            }
+        }
+
+        function restoreFromHistory() {
+            const snapshot = JSON.parse(history[historyIndex]);
+            formItems = snapshot.map(item => ({
+                id: 'item_' + (++itemIdCounter),
+                type: item.type,
+                config: item.config
+            }));
+            selectedItemId = null;
+            renderCanvas();
+            renderPropertyPanel();
+            updateUndoRedoButtons();
+        }
+
+        function updateUndoRedoButtons() {
+            document.getElementById('undoBtn').disabled = historyIndex <= 0;
+            document.getElementById('redoBtn').disabled = historyIndex >= history.length - 1;
+        }
+
+        function setupKeyboardShortcuts() {
+            document.addEventListener('keydown', (e) => {
+                if (e.ctrlKey || e.metaKey) {
+                    if (e.key === 'z' && !e.shiftKey) {
+                        e.preventDefault();
+                        undo();
+                    } else if ((e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+                        e.preventDefault();
+                        redo();
+                    }
+                }
+            });
+        }
+
+        init();
+    </script>
+</body>
+</html>
